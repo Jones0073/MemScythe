@@ -1,0 +1,11 @@
+[package]
+name = "memscythe-process"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+thiserror.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.186"
+# nix = "0.29"

@@ -1,0 +1,9 @@
+[package]
+name = "memscythe-cli"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap.workspace = true
+memscythe-core = { path = "../memscythe-core" }
+memscythe-process = { path = "../memscythe-process" }

@@ -1,0 +1,16 @@
+[package]
+name = "memscythe-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+thiserror.workspace = true
+rayon.workspace = true
+memscythe-process = { path = "../memscythe-process" }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", features = ["html_reports"] }
+
+[[bench]]
+name = "scanner"
+harness = false
