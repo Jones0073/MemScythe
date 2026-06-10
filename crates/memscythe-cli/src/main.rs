@@ -4,6 +4,7 @@ use std::{
     io::{self, Write},
     process::ExitCode,
     str::FromStr,
+    sync::Mutex,
 };
 
 use clap::Parser;
@@ -11,7 +12,7 @@ use memscythe_core::{
     ScanHit,
     session::{ScanPredicate, ScanSession},
 };
-use memscythe_process::{Address, NativeProcess, Pid};
+use memscythe_process::{Address, MemoryMapRegion, NativeProcess, Pid, ProcessMemory};
 
 #[derive(Debug, Parser)]
 #[command(name = "memscythe")]
@@ -26,6 +27,56 @@ struct Args {
     /// Stop printing after this many hits. Zero means no limit.
     #[arg(long, default_value_t = 0)]
     max_hits: usize,
+}
+
+#[derive(Debug)]
+struct CliProcess(Mutex<NativeProcess>);
+
+unsafe impl Sync for CliProcess {}
+
+impl CliProcess {
+    fn open(pid: Pid) -> memscythe_process::Result<Self> {
+        Ok(Self(Mutex::new(NativeProcess::open(pid)?)))
+    }
+}
+
+impl ProcessMemory for CliProcess {
+    fn pid(&self) -> Pid {
+        self.0.lock().expect("process mutex poisoned").pid()
+    }
+
+    fn regions(&self) -> memscythe_process::Result<Vec<MemoryMapRegion>> {
+        self.0.lock().expect("process mutex poisoned").regions()
+    }
+
+    fn read_region_chunks<F>(
+        &self,
+        region: &MemoryMapRegion,
+        chunk_size: usize,
+        on_chunk: F,
+    ) -> memscythe_process::Result<()>
+    where
+        F: FnMut(usize, &[u8]) -> memscythe_process::Result<()>,
+    {
+        self.0
+            .lock()
+            .expect("process mutex poisoned")
+            .read_region_chunks(region, chunk_size, on_chunk)
+    }
+
+    fn read_exact(&self, address: usize, buf: &mut [u8]) -> memscythe_process::Result<()> {
+        self.0
+            .lock()
+            .expect("process mutex poisoned")
+            .read_exact(address, buf)
+    }
+
+    fn write(&self, address: usize, buf: &[u8]) -> memscythe_process::Result<()> {
+        self.0
+            .lock()
+            .expect("process mutex poisoned")
+            .write(address, buf)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -121,7 +172,7 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
-    let process = NativeProcess::open(Pid(args.pid))?;
+    let process = CliProcess::open(Pid(args.pid))?;
     let mut session = ScanSession::<i32>::new();
     let hits = session.initial_scan_exact(&process, args.value)?;
 

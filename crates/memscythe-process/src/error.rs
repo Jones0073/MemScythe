@@ -20,6 +20,32 @@ pub enum Error {
 
     #[error("failed to parse region permissions: {0}")]
     ParseRegionPermissions(ParseRegionPermissionsError),
+
+    #[cfg(target_os = "windows")]
+    #[error(transparent)]
+    Windows(#[from] windows::core::Error),
+
+    #[cfg(target_os = "windows")]
+    #[error(
+        "partial read from process {pid:?} at address {address:#x}: read {read} of {requested} bytes"
+    )]
+    PartialRead {
+        pid: Pid,
+        address: usize,
+        read: usize,
+        requested: usize,
+    },
+
+    #[cfg(target_os = "windows")]
+    #[error(
+        "partial write from process {pid:?} at address {address:#x}: read {written} of {requested} bytes"
+    )]
+    PartialWrite {
+        pid: Pid,
+        address: usize,
+        written: usize,
+        requested: usize,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
